@@ -27,7 +27,7 @@ jobs:
       - name: Check both files were made
         shell: bash
         run: ls -l output/DigiAppLauncher-*-Setup.exe output/DigiApp-Launcher-*-Windows-Portable.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: windows
           path: |
@@ -43,7 +43,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y python3-tk
       - name: Build the .tar.gz
         run: bash build_linux.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: linux
           path: output/DigiApp-Launcher-*-Linux.tar.gz
@@ -54,7 +54,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with:
           path: out
       - name: Check the tag matches the version in digiapp/__init__.py
