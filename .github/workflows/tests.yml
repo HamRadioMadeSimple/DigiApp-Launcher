@@ -9,7 +9,7 @@ jobs:
   linux:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install Tk for Python
         run: sudo apt-get update && sudo apt-get install -y python3-tk
       - name: Code checks (pyflakes, still runs on Python 3.5+)
@@ -26,8 +26,8 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Self-tests

@@ -170,8 +170,32 @@ def start_time(pid):
         return None
 
 
+GENTLE_STOP = False     # Windows can't ask a program that has no window to quit (Linux sends SIGTERM)
+
+
 def terminate(pids):
     pass        # Windows has no gentle "terminate" for GUI apps; closing is done through their windows
+
+
+def activity(pids):
+    """How much work these processes have done so far: CPU seconds + megabytes written + write operations / 200
+    (writes include a serial port, so a program still talking to the radio as it shuts down counts as busy).
+    Two readings a few seconds apart tell a program that is still busy shutting down from one that sits idle
+    in the system tray. None if it can't be read."""
+    total = 0.0
+    try:
+        for pid in pids:
+            p = psutil.Process(pid)
+            t = p.cpu_times()
+            total += t.user + t.system
+            try:
+                io = p.io_counters()
+                total += io.write_bytes / 1048576.0 + io.write_count / 200.0
+            except Exception:
+                pass
+    except Exception:
+        return None
+    return total
 
 
 def force_kill(pids):
@@ -273,6 +297,37 @@ def list_windows():
         pid = wintypes.DWORD()
         user32.GetWindowThreadProcessId(hwnd, byref(pid))
         found.append((int(hwnd), pid.value, ''))
+        return True
+    user32.EnumWindows(EnumWindowsProc(cb), 0)
+    return found
+
+
+# Hidden windows that Windows or the toolkit gives every program - they don't mean "hidden in the tray"
+_NOT_APP_WINDOWS = ('IME', 'MSCTFIME UI', 'GDI+ Hook Window Class', 'tooltips_class32', 'OleMainThreadWndClass',
+                    'CicMarshalWndClass', 'DDEMLMom', 'DDEMLEvent', 'UserAdapterWindowClass')
+
+
+def hidden_windows(pids):
+    """The hidden top-level windows with a title that these processes own. A program that hides in the system
+    tray keeps its main window, just hidden (Kleopatra does); a program with no window at all (a console
+    program, a background helper) has none."""
+    pids = set(pids)
+    found = []
+
+    def cb(hwnd, lparam):
+        if user32.IsWindowVisible(hwnd) or user32.GetWindow(hwnd, 4):      # visible, or an owned popup
+            return True
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, byref(pid))
+        if pid.value not in pids:
+            return True
+        title = ctypes.create_unicode_buffer(200)
+        cls = ctypes.create_unicode_buffer(100)
+        user32.GetWindowTextW(hwnd, title, 200)
+        user32.GetClassNameW(hwnd, cls, 100)
+        if title.value.strip() and cls.value not in _NOT_APP_WINDOWS \
+                and not cls.value.startswith('.NET-BroadcastEventWindow'):
+            found.append(int(hwnd))
         return True
     user32.EnumWindows(EnumWindowsProc(cb), 0)
     return found
@@ -533,7 +588,7 @@ def icon_installed():
     return any(d and os.path.exists(os.path.join(d, APP_TITLE + '.lnk')) for d in dirs)
 
 
-def _write_shortcuts(c, launch_cmd, icon):
+def _write_shortcuts(c, launch_cmd, icon, edit_icon=None):
     if _setup_install():
         # The installer made the icons (all users). Copies the program made earlier in the user's own desktop /
         # Start menu would show up twice, so they are removed; only the taskbar right-click list is refreshed.
@@ -556,7 +611,7 @@ def _write_shortcuts(c, launch_cmd, icon):
         store.Commit()
         link.QueryInterface(c['IPersistFile']).Save(os.path.join(d, APP_TITLE + '.lnk'), True)
         # "DigiApp Launcher - Edit": no --run, so it opens the editor and launches nothing
-        edit = _make_link(c, list(launch_cmd), icon, 'Edit your apps and profiles (does not open any apps)')
+        edit = _make_link(c, list(launch_cmd), edit_icon or icon, 'Edit your apps and profiles (does not open any apps)')
         edit.QueryInterface(c['IPersistFile']).Save(os.path.join(d, EDIT_TITLE + '.lnk'), True)
 
 
@@ -581,10 +636,10 @@ def _write_jump_list(c, launch_cmd, icon, entries):
     dest.CommitList()
 
 
-def refresh_menu(launch_cmd, icon, entries, also_desktop=False):
+def refresh_menu(launch_cmd, icon, entries, also_desktop=False, edit_icon=None):
     c = _com()
     if also_desktop:
-        _write_shortcuts(c, launch_cmd, icon)
+        _write_shortcuts(c, launch_cmd, icon, edit_icon)
     _write_jump_list(c, launch_cmd, icon, entries)
     return True
 

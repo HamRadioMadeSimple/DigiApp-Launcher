@@ -15,8 +15,8 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Install Inno Setup (for the installer)
@@ -38,7 +38,7 @@ jobs:
     # Built on Ubuntu 22.04 (Mint 21). The download is plain Python, so it also runs on older and newer Linux.
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install Tk for Python (for the self-tests)
         run: sudo apt-get update && sudo apt-get install -y python3-tk
       - name: Build the .tar.gz
@@ -53,7 +53,7 @@ jobs:
     needs: [windows, linux]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
           path: out
@@ -73,7 +73,7 @@ jobs:
             echo "|---|---|---|"
             echo "| Windows 10/11 | \`DigiAppLauncher-$V-Setup.exe\` | Run it. Updating keeps your profiles. |"
             echo "| Windows (no install) | \`DigiApp-Launcher-$V-Windows-Portable.zip\` | Unzip and run \`DigiAppLauncher.exe\`. |"
-            echo "| Linux | \`DigiApp-Launcher-$V-Linux.tar.gz\` | Save it in Downloads and follow [Installing DigiApp Launcher on Linux]($R/blob/main/docs/Installing_DigiApp_Launcher_on_Linux.pdf) (three pasted lines). |"
+            echo "| Linux | \`DigiApp-Launcher-$V-Linux.tar.gz\` | Save it in Downloads and follow the [DigiApp Linux Quick Start Guide]($R/blob/main/docs/DigiApp_Linux_Quick_Start_Guide.pdf) (three pasted lines). |"
             echo ""
             echo "If Windows says \"Windows protected your PC\", click **More info > Run anyway**. The program isn't code-signed."
             echo ""

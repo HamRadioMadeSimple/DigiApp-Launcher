@@ -216,6 +216,12 @@ class LinuxMenuTests(unittest.TestCase):
                 self.assertTrue(os.path.exists(os.path.join(d, 'digiapp-launcher.desktop')))
                 self.assertTrue(os.path.exists(os.path.join(d, 'digiapp-launcher-edit.desktop')))
             self.assertFalse(plat_linux.refresh_menu(cmd, '/x/icon.png', entries))     # nothing changed
+            # the Edit icon gets its own picture (gold with a pencil); the main icon keeps the plain one
+            self.assertTrue(plat_linux.refresh_menu(cmd, '/x/icon.png', entries, edit_icon='/x/icon_edit.png'))
+            with open(os.path.join(apps, 'digiapp-launcher-edit.desktop')) as f:
+                self.assertIn('Icon=/x/icon_edit.png', f.read())
+            with open(os.path.join(apps, 'digiapp-launcher.desktop')) as f:
+                self.assertIn('Icon=/x/icon.png', f.read())
             os.environ['XDG_DATA_HOME'] = os.path.join(home, '.local', 'share')
             names = [a[0] for a in plat_linux.installed_apps()]
             self.assertNotIn('DigiApp Launcher - Edit', names)                      # not offered as an app
@@ -226,6 +232,12 @@ class LinuxMenuTests(unittest.TestCase):
                 else:
                     os.environ[k] = v
             shutil.rmtree(home, ignore_errors=True)
+
+    def test_edit_icon_file_is_found(self):
+        # running from the source folder: the Edit icon file that make_icon.py made, next to the program
+        self.assertEqual(os.path.basename(app.edit_icon_for_menu()),
+                         'icon_edit.ico' if app.IS_WINDOWS else 'icon_edit.png')
+        self.assertTrue(os.path.exists(app.edit_icon_for_menu()))
 
     @unittest.skipUnless(LINUX, 'Linux desktop settings')
     def test_cinnamon_pin_and_unpin_keep_other_settings(self):
@@ -435,10 +447,137 @@ class CloseTests(unittest.TestCase):
         self.assertEqual(job.closed, ['JS8Call Ver 3.03'])
         self.assertLess(self.root.now - start, 10)            # not the 60-second time limit
 
+    # ---- Windows: programs that hide in the system tray when their window is closed (Kleopatra)
+    KLEO = {'Enabled': True, 'Name': 'Kleopatra', 'Path': '/opt/gpg4win/kleopatra', 'Args': '',
+            'Delay': 2, 'Minimize': False}
+
+    def windows_like(self, activity, hidden=None):
+        """Patches the platform layer to behave like Windows: no gentle stop, activity readings, force_kill."""
+        self.killed = []
+
+        def force_kill(pids):
+            self.killed += list(pids)
+            self.procs = [p for p in self.procs if p.pid not in pids]
+        return [mock.patch.object(app.plat, 'GENTLE_STOP', False),
+                mock.patch.object(app.plat, 'terminate', lambda pids: None),
+                mock.patch.object(app.plat, 'force_kill', force_kill),
+                mock.patch.object(app.plat, 'activity', activity, create=True),
+                mock.patch.object(app.plat, 'hidden_windows', hidden or (lambda pids: []), create=True)]
+
+    def run_with(self, patches, apps):
+        for p in patches:
+            p.start()
+        try:
+            return self.close(apps)
+        finally:
+            for p in patches:
+                p.stop()
+
+    def test_windows_tray_app_is_ended_once_idle(self):
+        # Kleopatra: WM_CLOSE only hides its window; the program keeps running, idle, in the tray
+        self.procs = [Proc(900, 1, '/opt/gpg4win/kleopatra', ['/opt/gpg4win/kleopatra'])]
+        self.windows = [(5001, 900, 'Qt5QWindowIcon Kleopatra')]
+        start = self.root.now
+        job = self.run_with(self.windows_like(lambda pids: 5.0), [self.KLEO])
+        self.assertEqual(self.killed, [900])
+        self.assertEqual(job.closed, ['Kleopatra'])
+        self.assertLess(self.root.now - start, 20)            # not the 60-second question
+
+    def test_windows_program_still_saving_is_not_ended(self):
+        # Window gone, program busy writing for 18 s, then it ends by itself: it must not be cut off
+        self.procs = [Proc(910, 1, '/opt/fldigi/fldigi', ['/opt/fldigi/fldigi'])]
+        self.windows = [(5002, 910, 'FLTK fldigi')]
+        start = self.root.now
+        busy = {'n': 0.0}
+
+        def activity(pids):
+            if self.root.now - start > 18:
+                self.procs = []
+            busy['n'] += 1.0
+            return busy['n']
+        fl = {'Enabled': True, 'Name': 'Fldigi', 'Path': '/opt/fldigi/fldigi', 'Args': '', 'Delay': 2, 'Minimize': False}
+        job = self.run_with(self.windows_like(activity), [fl])
+        self.assertEqual(self.killed, [])
+        self.assertEqual(job.closed, ['Fldigi'])
+
+    def test_windows_app_already_hidden_in_tray_is_ended(self):
+        # Its window was closed earlier; at Close Open Apps time only a hidden window is left
+        self.procs = [Proc(920, 1, '/opt/gpg4win/kleopatra', ['/opt/gpg4win/kleopatra'])]
+        start = self.root.now
+        job = self.run_with(self.windows_like(lambda pids: 5.0, lambda pids: [7001] if 920 in pids else []),
+                            [self.KLEO])
+        self.assertEqual(self.killed, [920])
+        self.assertEqual(job.closed, ['Kleopatra'])
+        self.assertEqual(job.left_open, [])
+        self.assertLess(self.root.now - start, 20)
+
+    def test_windows_windowless_program_is_still_asked_about(self):
+        # A program with no window at all (no hidden one either) is not ended without asking
+        self.procs = [Proc(930, 1, '/opt/tools/helper', ['/opt/tools/helper'])]
+        helper = {'Enabled': True, 'Name': 'Helper', 'Path': '/opt/tools/helper', 'Args': '', 'Delay': 2, 'Minimize': False}
+        job = self.run_with(self.windows_like(lambda pids: 5.0), [helper])
+        self.assertEqual(self.killed, [])
+        self.assertEqual(job.left_open, ['Helper'])              # the question was answered "leave it open"
+
     def test_nothing_running_is_reported_not_running(self):
         job = self.close([FCC])
         self.assertEqual(job.not_running, ['FCC Lookup'])
         self.assertEqual(self.closed_windows, [])
+
+
+@unittest.skipIf(app is None, 'Tk for Python is not installed')
+class LaunchTests(unittest.TestCase):
+    """Skip apps that are already open - except one hidden in the system tray."""
+    KLEO = {'Enabled': True, 'Name': 'Kleopatra', 'Path': '/opt/gpg4win/kleopatra', 'Args': '',
+            'Delay': 0, 'Minimize': False}
+
+    def setUp(self):
+        self.cfg = tempfile.mkdtemp()
+        self.procs, self.windows, self.hidden, self.started = [], [], [], []
+        self.patches = [
+            mock.patch.object(app.plat, 'config_dir', lambda: self.cfg),
+            mock.patch.object(app.plat, 'list_processes', lambda: list(self.procs)),
+            mock.patch.object(app.plat, 'list_windows', lambda: list(self.windows)),
+            mock.patch.object(app.plat, 'path_exists', lambda path: True),
+            mock.patch.object(app.plat, 'start_time', lambda pid: None),
+            mock.patch.object(app.plat, 'launch', lambda path, args, mini: self.started.append(path) or 4242),
+            mock.patch.object(app.plat, 'hidden_windows', lambda pids: list(self.hidden), create=True),
+        ]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        shutil.rmtree(self.cfg, ignore_errors=True)
+
+    def launch(self):
+        result = {}
+        job = app.LaunchJob(FakeRoot(), [self.KLEO], True, None, lambda t: None, lambda v, m: None,
+                            lambda j: result.setdefault('job', j))
+        job.start()
+        return result['job']
+
+    def test_open_app_with_a_window_is_skipped(self):
+        self.procs = [Proc(900, 1, '/opt/gpg4win/kleopatra', ['/opt/gpg4win/kleopatra'])]
+        self.windows = [(5001, 900, 'Qt5QWindowIcon Kleopatra')]
+        job = self.launch()
+        self.assertEqual(self.started, [])
+        self.assertEqual(job.skipped, ['Kleopatra'])
+
+    def test_app_hidden_in_the_tray_is_started_again(self):
+        self.procs = [Proc(900, 1, '/opt/gpg4win/kleopatra', ['/opt/gpg4win/kleopatra'])]
+        self.hidden = [5001]
+        job = self.launch()
+        self.assertEqual(self.started, ['/opt/gpg4win/kleopatra'])
+        self.assertEqual(job.reshown, ['Kleopatra'])
+        self.assertEqual(job.skipped, [])
+
+    def test_running_app_without_any_window_is_still_skipped(self):
+        self.procs = [Proc(900, 1, '/opt/gpg4win/kleopatra', ['/opt/gpg4win/kleopatra'])]
+        job = self.launch()
+        self.assertEqual(self.started, [])
+        self.assertEqual(job.skipped, ['Kleopatra'])
 
 
 if __name__ == '__main__':

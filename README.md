@@ -13,7 +13,7 @@ Free, from KW3KW (Ham Radio Made Simple): [website](https://hamradiomadesimple.g
 - Per app: **Open**, **wait time**, **Options**, **Minimize** (re-minimizes apps that pop themselves back up)
 - **Close Open Apps** shuts everything down in **reverse order**, bringing up and waiting for any "Save changes?" question
 - Taskbar / panel icon: **click** = default profile, **right-click** = other profiles, Close Open Apps, Edit
-- A separate **DigiApp Launcher - Edit** icon (desktop and Start menu / app menu) opens the editor without launching anything
+- A separate **DigiApp Launcher - Edit** icon (the gold icon with a pencil; desktop and Start menu / app menu) opens the editor without launching anything
 - Pick programs from the installed-apps list, browse, or drag and drop; Find Missing Apps; auto-save
 - **Light or dark** look - one click on the Light Theme / Dark Theme button
 - Settings live in the user's own folder, never with the program - builds and downloads carry no personal data
@@ -40,7 +40,7 @@ It installs into `~/Applications/DigiApp-Launcher` and adds the menu, desktop an
 (`bash linux_install.sh --radio` in the unpacked folder puts it in `~/Radio` instead).
 
 **Guides (PDF):** [Quick Start](docs/DigiApp_Launcher_Quick_Start.pdf) · [Install and User Guide](docs/DigiApp-Launcher-Guide.pdf) ·
-[Installing on Linux (one page)](docs/Installing_DigiApp_Launcher_on_Linux.pdf). Short text versions:
+[Linux Quick Start Guide (two pages)](docs/DigiApp_Linux_Quick_Start_Guide.pdf). Short text versions:
 [`dev/README-Windows.txt`](dev/README-Windows.txt), [`dev/README-Linux.txt`](dev/README-Linux.txt) (these go inside the downloads as README.txt).
 
 ## Testers and feedback

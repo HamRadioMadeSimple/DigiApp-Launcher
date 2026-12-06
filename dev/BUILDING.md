@@ -58,7 +58,11 @@ number can't be told apart (testers end up installing an older copy). Then:
    skipped (`OK (skipped=N)` means Tk is missing and nothing was tested).
 3. Guide changed? `node tools/make_guide.js` (needs `npm install docx`) -> `docs/DigiApp-Launcher-Guide.docx`, then save it as
    `docs/DigiApp-Launcher-Guide.pdf` (Word: File > Save As > PDF, after updating the contents list). Only the PDF goes in git
-   and in the downloads; the Word file stays with the owner as the master.
+   and in the downloads; the Word file stays with the owner as the master. The version number is on both guides'
+   title pages, so rebuild them for every release: `node tools/make_quick_start.js` ->
+   `docs/DigiApp_Launcher_Quick_Start.docx`, saved the same way as `docs/DigiApp_Launcher_Quick_Start.pdf`.
+   Without Word: `python3 tools/docx_to_pdf.py docs/<name>.docx docs/<name>.pdf` (LibreOffice; fills in the
+   contents list first).
 4. Windows: `build_windows.bat` -> `output\DigiAppLauncher-<ver>-Setup.exe` and `...-Windows-Portable.zip`
    (Setup needs Inno Setup 6). Linux: `bash build_linux.sh` -> `output/DigiApp-Launcher-<ver>-Linux.tar.gz`.
 5. `python3 tools/make_project_zip.py` -> the source zip (`--github` leaves out private notes).
@@ -73,9 +77,11 @@ number can't be told apart (testers end up installing an older copy). Then:
 
 ## Docs
 
-`docs/DigiApp-Launcher-Guide.pdf` is made from the Word file that `node tools/make_guide.js` generates (needs `npm install docx`);
-its screenshots are in `tools/guide_shots`. Both build scripts include the PDF guide in their downloads, and the
-Linux download also carries `Installing_DigiApp_Launcher_on_Linux.pdf`.
+`docs/DigiApp-Launcher-Guide.pdf` is made from the Word file that `node tools/make_guide.js` generates (needs `npm install docx`),
+and `docs/DigiApp_Launcher_Quick_Start.pdf` (4 pages) from the one `node tools/make_quick_start.js` generates; their
+screenshots are in `tools/guide_shots`. Both build scripts include the PDF guides in their downloads, and the
+Linux download also carries `DigiApp_Linux_Quick_Start_Guide.pdf` (two pages; its Word master is kept by the owner and
+edited by hand - update the version and file size on it for each release).
 
 On GitHub, making a release tag (`v<version>`) runs `.github/workflows/release.yml`: it runs these same build
 scripts on Windows and on Ubuntu 22.04 and attaches the Setup.exe, portable zip and Linux `.tar.gz` to the release.

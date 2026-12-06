@@ -176,9 +176,10 @@ body.push(H2('Put the gold icon on your taskbar'));
 body.push(...steps([
   ['Right-click the gold DigiApp Launcher icon on the desktop, choose ', ['Show more options', 'b'], ', then ', ['Pin to taskbar', 'b'], '. (Or right-click it in the Start menu > ', ['Pin to taskbar', 'b'], '.)'],
   ['Click the taskbar icon to open your default profile. Right-click it to choose another profile, ', ['Close Open Apps', 'b'], ', or ', ['Edit apps and profiles', 'b'], '.'],
-  ['To change your apps without launching any, double-click the ', ['DigiApp Launcher - Edit', 'b'], ' icon on the desktop (also in the Start menu).'],
+  ['To change your apps without launching any, double-click the ', ['DigiApp Launcher - Edit', 'b'], ' icon (the gold icon with a pencil) on the desktop (also in the Start menu).'],
 ]));
 body.push(note('Tip:', ['the editor’s icon button shows “✔ Icon Up to Date”. Each time you open the editor it quietly refreshes the icon and its right-click list, which keeps the taskbar pin working after updates.']));
+body.push(...picture('desktop_icons.png', 148, 108, 'The two desktop icons: DigiApp Launcher (launch) and DigiApp Launcher - Edit (gold with a pencil)'));
 body.push(H2('Updating to a newer version'));
 body.push(P('Run the new ', ['Setup.exe', 'c'], '. It closes DigiApp Launcher if it is open, replaces the program, and keeps your profiles. (Portable version: replace ', ['DigiAppLauncher.exe', 'c'], ' and open it once.) If the taskbar right-click ever stops listing your profiles: unpin the icon, click ', ['Desktop Icon', 'b'], ' in the program, and pin the new desktop icon.'));
 body.push(H2('Moving from the older PowerShell version'));
@@ -215,7 +216,7 @@ body.push(...bullets([
   [['KDE, XFCE, MATE and others:', 'b'], ' the installer prints the one step to pin it yourself (for example on KDE: right-click it in the menu > Pin to Task Manager).'],
 ]));
 body.push(P('Click the panel/dock icon to open your default profile. Right-click it for your other profiles, ', ['Close Open Apps', 'b'], ', and ', ['Edit apps and profiles', 'b'], '.'));
-body.push(P('The installer also adds a second icon, ', ['DigiApp Launcher - Edit', 'b'], ', to your desktop and menu. Double-click it to change your apps and profiles — it opens the editor only and doesn’t start any of your programs.'));
+body.push(P('The installer also adds a second icon, ', ['DigiApp Launcher - Edit', 'b'], ' (the gold icon with a pencil), to your desktop and menu. Double-click it to change your apps and profiles — it opens the editor only and doesn’t start any of your programs.'));
 body.push(note('Linux Mint:', ['if right-clicking the panel icon doesn’t list your profiles yet, press ', ['Ctrl + Alt + Esc', 'b'], ' once to refresh Cinnamon (your open windows are not affected).']));
 body.push(gap());
 body.push(note('Desktop icon:', ['if it shows as “Untrusted”, right-click it and choose ', ['Allow Launching', 'b'], '. On Linux Mint, double-click it and choose ', ['Mark as Trusted', 'b'], '.']));
@@ -234,7 +235,7 @@ body.push(P('Terminal users can also start it with ', ['digiapp-launcher', 'c'],
 body.push(H1('4. Using DigiApp Launcher'));
 body.push(P(['The screenshots come from Windows and Linux; DigiApp Launcher looks and works the same on both.', 'i']));
 body.push(H2('The main window'));
-body.push(...picture('editor.png', 624, 419, 'The DigiApp Launcher editor (Windows, dark theme)'));
+body.push(...picture('editor.png', 624, 414, 'The DigiApp Launcher editor (Windows, dark theme)'));
 body.push(table([2300, 7060], ['Part', 'What it does'], [
   [['Default (top)', 'b'], 'The profile that a plain click on the taskbar/dock icon opens.'],
   [['Light Theme / Dark Theme', 'b'], 'Switches between the dark and the light look. The window reopens in the new colours in about a second; your choice is remembered.'],
@@ -248,7 +249,7 @@ body.push(table([2300, 7060], ['Part', 'What it does'], [
 ]));
 body.push(gap());
 body.push(P('Prefer a light window? Click ', ['Light Theme', 'b'], ' at the right of the row of buttons under the list; click ', ['Dark Theme', 'b'], ' to go back.'));
-body.push(...picture('editor_light.png', 500, 318, 'The light theme (Linux shown)'));
+body.push(...picture('editor_light.png', 500, 322, 'The light theme (Windows shown)'));
 body.push(H2('Adding your programs'));
 body.push(P('Click ', ['+ Add App', 'b'], ' and choose one of:'));
 body.push(...picture('addmenu_arrow.png', 522, 120, 'The + Add App menu'));
@@ -278,6 +279,8 @@ body.push(...bullets([
 body.push(note('Saving:', ['there is no Save button — every change is saved automatically as you make it.'], 'EAF6EE', GREEN));
 
 body.push(H2('Profiles'));
+body.push(P('Pick the profile to view and edit from the ', ['Profile', 'b'], ' list. The default has a ★ star.'));
+body.push(...picture('profile_list.png', 233, 109, 'The Profile list'));
 body.push(table([2300, 7060], ['Button', 'What it does'], [
   [['New Profile', 'b'], 'Starts a new, empty profile.'],
   [['Clone', 'b'], 'Copies the current profile (programs, order, wait times) so you can change the copy — the quickest way to make a variation.'],
@@ -295,7 +298,7 @@ body.push(...bullets([
 ]));
 body.push(P('A small window shows each program opening and counts down the wait before the next one. ', ['STOP', 'b'], ' halts the sequence; programs already open stay open. The window closes itself when everything is running.'));
 body.push(...picture('launching.png', 354, 147, 'Launching: counting down before the next program'));
-body.push(note('Skip apps that are already open:', ['when ticked (recommended), programs that are already running are not opened a second time.']));
+body.push(note('Skip apps that are already open:', ['when ticked (recommended), programs that are already running are not opened a second time. On Windows, a program that is running but hidden in the system tray (Kleopatra, for example) is started again, which brings its window back.']));
 
 body.push(H2('Closing apps'));
 body.push(P(['Close Open Apps', 'b'], ' closes the programs of the profile you launched last, one at a time in ', ['reverse order', 'b'], ', so rig control closes last. Start it either way:'));
@@ -310,7 +313,7 @@ body.push(...bullets([
   ['If a program asks a question such as “Save changes?” or “Confirm quit?”, the launcher brings it to the front and waits up to a minute for your answer (see below).'],
   'Some programs take a few seconds to finish after their window disappears; the status line says so and moves on when they are done.',
   'If a program still won’t close, you are asked whether to force it closed (it won’t get to save) or leave it open.',
-  'Programs that only hide in the system tray when their window closes (LocalSend, for example) are asked to stop about 10 seconds later.',
+  'Programs that only hide in the system tray when their window closes (LocalSend, Kleopatra) are stopped about 10 seconds later. On Windows this waits until the program is idle, so one that is still saving is never cut off.',
   ['Web pages a program opens in your browser (such as JS8Map Spotter’s map) are ', ['not', 'b'], ' closed, so your other browser tabs are never touched.'],
 ]));
 body.push(note('Tip:', ['the launcher recognises a program most reliably when it started it itself. Open your programs with DigiApp Launcher, and Close Open Apps will find them even when they run under a different name (programs started through a small script, and Flatpak apps such as LocalSend).']));

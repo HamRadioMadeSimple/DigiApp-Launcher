@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.3.4 - 2026-12-06
+Programs that hide in the system tray when their window is closed (Kleopatra, for example) now close and reopen properly.
+
+- **Close Open Apps on Windows:** when a program's window is gone but the program keeps running in the system tray,
+  it is ended about 10 seconds later instead of asking "App still open" after a minute. This only happens once the
+  program is idle (no CPU or disk activity), so a program that is still saving after its window closed (JS8Call,
+  Fldigi...) is never cut off. A program that was already hidden in the tray before Close Open Apps is handled the
+  same way. A program with no window at all is still asked about. Linux already did this (it asks the program to stop).
+- **Launching on Windows:** with "Skip apps that are already open" ticked, a program that is running but hidden in
+  the system tray is started again instead of skipped, which brings its window back. Before, Kleopatra could stay
+  hidden after an earlier "leave it open" answer.
+- **Edit icon looks different:** "DigiApp Launcher - Edit" now has a small pencil badge on the gold icon (Windows
+  desktop and Start menu, Linux menu and desktop), so it's easy to tell from the launch icon. New files
+  icon_edit.ico / icon_edit.png, made by tools/make_icon.py.
+- The one-page "Installing DigiApp Launcher on Linux" is now the two-page **DigiApp Linux Quick Start Guide**
+  (docs/DigiApp_Linux_Quick_Start_Guide.pdf): where to download, install, set up a first profile, update, where
+  everything is, remove, and what to do if something goes wrong. It is installed with the program too.
+- Guides: new 1.3.4 screenshots (dark and light editor, the Profile list) and a picture of the launch and Edit
+  icons, in the full Install and User Guide and the 4-page Quick Start.
+- close-log.txt notes when a tray program is ended. 41 self-tests.
+
 ## 1.3.3 - 2026-11-18 - first release on GitHub
 DigiApp Launcher opens your digital-mode radio programs (flrig, JS8Call, Fldigi, WSJT-X, maps, chat and logging
 helpers) in order, waiting between each one so every program is ready before the next starts - all from one click

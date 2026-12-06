@@ -28,6 +28,8 @@ DEFAULT_WAIT = 2
 SETTLE_SECONDS = 8          # keep a minimized app down this long, in case it pops itself back up
 TRAY_WAIT = 10              # an app whose window closed but that still runs this long is asked to stop
 HELPER_GRACE = 3            # the program that owned the window has ended: leftover windowless helpers get this long
+IDLE_SAMPLE = 3             # Windows: seconds between two readings of how busy a windowless program is
+IDLE_ACTIVITY = 0.25        # ...and less than this (plat.activity) in between means it is just sitting there
 
 IS_WINDOWS = sys.platform.startswith('win')
 if IS_WINDOWS:
@@ -55,6 +57,7 @@ HERE = os.path.dirname(os.path.abspath(sys.executable)) if FROZEN else \
     os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = getattr(sys, '_MEIPASS', HERE)
 ICON_ICO, ICON_PNG = 'icon.ico', 'icon.png'
+ICON_EDIT_ICO, ICON_EDIT_PNG = 'icon_edit.ico', 'icon_edit.png'      # the Edit icon: gold + pencil badge
 SUN, MOON = '\u2600', '\u263E'
 STAR = u'★'
 CHECK = u'✔'
@@ -95,6 +98,35 @@ def icon_for_menu():
         except Exception:
             pass
     return res_path(ICON_PNG)
+
+
+def edit_icon_for_menu():
+    """The "DigiApp Launcher - Edit" icon (the gold icon with a pencil). The Windows Setup installs icon_edit.ico
+    next to the program; a portable or packaged copy keeps one in the settings folder, because it unpacks to a
+    temporary folder that a shortcut must never point into. Falls back to the normal icon."""
+    name = ICON_EDIT_ICO if IS_WINDOWS else ICON_EDIT_PNG
+    if not FROZEN:
+        p = res_path(name)
+        return p if os.path.exists(p) else icon_for_menu()
+    beside = os.path.join(HERE, name)
+    if os.path.exists(beside):
+        return beside
+    src, keep = res_path(name), os.path.join(plat.config_dir(), name)
+    try:
+        with open(src, 'rb') as f:
+            data = f.read()
+        old = None
+        if os.path.exists(keep):
+            with open(keep, 'rb') as f:
+                old = f.read()
+        if old != data:                 # first time, or a newer version brought a changed icon
+            if not os.path.isdir(plat.config_dir()):
+                os.makedirs(plat.config_dir())
+            with open(keep, 'wb') as f:
+                f.write(data)
+        return keep
+    except Exception:
+        return icon_for_menu()
 
 
 # ======================================================================== settings
@@ -207,7 +239,8 @@ class Store(object):
     def refresh_menu(self, write_icons=False):
         try:
             if write_icons or plat.icon_installed():
-                plat.refresh_menu(launch_cmd(), icon_for_menu(), self.menu_entries(), write_icons)
+                plat.refresh_menu(launch_cmd(), icon_for_menu(), self.menu_entries(), write_icons,
+                                  edit_icon=edit_icon_for_menu())
             return True
         except Exception:
             return False
@@ -450,6 +483,17 @@ def app_windows(app, fam, wins):
     return found
 
 
+def hidden_in_tray(app, pids, procs):
+    """Windows: True if the app is running with no window showing but keeps a hidden one - its window was
+    closed and it sits in the system tray. Not on Linux, where some windows can't be told apart by process."""
+    finder = getattr(plat, 'hidden_windows', None)
+    if not finder:
+        return False
+    if app_windows(app, family(pids, procs), plat.list_windows()):
+        return False
+    return bool(finder(pids))
+
+
 def family(roots, procs):
     fam = set(r for r in roots if r)
     grew = True
@@ -685,6 +729,7 @@ class LaunchJob(object):
         self.status, self.progress, self.done = status, progress, done
         self.idx = 0
         self.launched, self.skipped, self.errors = [], [], []
+        self.reshown = []            # already running but hidden in the system tray: started again to show it
         self.job = None
         self.running = False
 
@@ -710,7 +755,13 @@ class LaunchJob(object):
                 continue
             if self.skip_running:
                 try:
-                    if running_pids(app, plat.list_processes()):
+                    procs = plat.list_processes()
+                    found = running_pids(app, procs)
+                    if found and hidden_in_tray(app, found, procs):
+                        # Running, but its window was closed and it hides in the system tray (Kleopatra).
+                        # Skipping it would leave nothing on screen; starting it again brings its window back.
+                        self.reshown.append(label)
+                    elif found:
                         self.skipped.append(label)
                         continue
                 except Exception:
@@ -831,6 +882,9 @@ class CloseJob(object):
             self.win_owners = set()
             self.gone_at = None
             self.stopped_tray = False
+            self.roots = list(pids)           # the app's own processes, before adding what they started
+            self.ended = []                   # processes ended because they sat idle in the system tray
+            self.last_act = self.act_at = None
             if not pids:
                 # No process found, but its window may still be open (a program started through a
                 # helper script, or opened outside the launcher): close windows that carry its name.
@@ -868,11 +922,19 @@ class CloseJob(object):
                 self.job = self.root.after(500, self.tick)
                 return
             self.pids = sorted(family(pids, procs))       # the app plus anything it started
+            in_tray = False
             if not asked and not self.window_only:
-                self.log.append('  no window found - asking processes %s to stop' % self.pids)
-                plat.terminate(sorted(self.pids, reverse=True))
+                if not plat.GENTLE_STOP and self.tray_check(app, pids, procs):
+                    # Its window was closed earlier and it kept running in the system tray (Kleopatra does this).
+                    # It had its chance to save then, so it is ended once it is idle (see end_if_idle).
+                    in_tray = True
+                    self.gone_at = now - TRAY_WAIT
+                    self.log.append('  no window showing - hidden in the system tray; ending it once it is idle')
+                else:
+                    self.log.append('  no window found - asking processes %s to stop' % self.pids)
+                    plat.terminate(sorted(self.pids, reverse=True))
             self.started = now
-            self.deadline = now + (60 if asked else 6)
+            self.deadline = now + (60 if asked or in_tray else 6)
             self.retry_at = now + 3
             self.retried = not asked
             self.reveal_at = now + 5
@@ -932,16 +994,18 @@ class CloseJob(object):
                     has_window = True
                 if has_window:
                     self.gone_at = None
+                    self.last_act = self.act_at = None
                     self.say('Waiting for %s to close... If it asks a question, answer it in its window. (%d sec)'
                              % (self.name, left))
                 else:
                     # Window gone but the program keeps running: many apps (LocalSend, chat programs...)
                     # only hide in the system tray when their window is closed. Give it a moment to
                     # finish on its own, then ask it to stop the normal way.
-                    owners_left = [p for p in self.win_owners if plat.is_alive(p)]
+                    watch = self.win_owners or set(self.ended)
+                    owners_left = [p for p in watch if plat.is_alive(p)]
                     if self.gone_at is None:
                         self.gone_at = now
-                    elif self.win_owners and not owners_left and now - self.gone_at > HELPER_GRACE:
+                    elif watch and not owners_left and now - self.gone_at > HELPER_GRACE:
                         # The program that had the window has ended; what is left never had a window (a helper
                         # it started, or a launcher stub). Don't hold up the rest of the profile for it.
                         helpers = sorted(family(alive, plat.list_processes()), reverse=True)
@@ -958,15 +1022,49 @@ class CloseJob(object):
                         self.job = self.root.after(500, self.tick)
                         return
                     elif not self.stopped_tray and now - self.gone_at > TRAY_WAIT and alive:
-                        self.stopped_tray = True
-                        pids = sorted(family(alive, plat.list_processes()), reverse=True)
-                        self.log.append('  window closed but still running (system tray?) - asking %s to stop' % pids)
-                        plat.terminate(pids)
+                        if plat.GENTLE_STOP:
+                            self.stopped_tray = True
+                            pids = sorted(family(alive, plat.list_processes()), reverse=True)
+                            self.log.append('  window closed but still running (system tray?) - asking %s to stop'
+                                            % pids)
+                            plat.terminate(pids)
+                        else:
+                            self.end_if_idle(now)
                     self.say('%s window closed - letting it finish shutting down...' % self.name)
         elif self.phase == 'gap':
             if now >= self.gap_end:
                 self.phase = 'next'
         self.job = self.root.after(500, self.tick)
+
+    @staticmethod
+    def tray_check(app, pids, procs):
+        try:
+            return hidden_in_tray(app, pids, procs)
+        except Exception:
+            return False
+
+    def end_if_idle(self, now):
+        """Windows: the app's window is gone but the program still runs. Windows has no gentle way to ask a
+        program without a window to quit, so it is ended - but only once it is idle, so a program that is
+        still saving after its window closed (JS8Call, Fldigi...) is never cut off. It had its chance to
+        save when its window was closed."""
+        owners = [p for p in (self.win_owners or self.roots) if plat.is_alive(p)]
+        act = plat.activity(owners) if owners else None
+        if act is None:
+            return
+        if self.act_at is not None and now - self.act_at < IDLE_SAMPLE:
+            return
+        if self.act_at is not None and act - self.last_act < IDLE_ACTIVITY:
+            self.stopped_tray = True
+            self.ended = owners
+            self.log.append('  window closed, still running but idle (system tray?; activity %.3f in %d sec) - ending %s'
+                            % (act - self.last_act, now - self.act_at, owners))
+            plat.force_kill(owners)
+            return
+        if self.act_at is not None:
+            self.log.append('  window closed, still running and busy (activity %.3f in %d sec) - waiting'
+                            % (act - self.last_act, now - self.act_at))
+        self.last_act, self.act_at = act, now
 
     def say(self, text):
         """Status: the app that just finished, then what is happening now."""

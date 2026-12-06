@@ -4,5 +4,5 @@ The version number lives here only; the build scripts and installers read it fro
 """
 
 APP_TITLE = 'DigiApp Launcher'
-__version__ = '1.3.3'
-BUILD_DATE = '2026-11-18'
+__version__ = '1.3.4'
+BUILD_DATE = '2026-12-06'

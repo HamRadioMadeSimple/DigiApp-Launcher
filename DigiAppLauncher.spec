@@ -7,7 +7,7 @@ from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 WINDOWS = sys.platform.startswith('win')
 
-datas = [('icon.ico', '.'), ('icon.png', '.')]
+datas = [('icon.ico', '.'), ('icon.png', '.'), ('icon_edit.ico', '.'), ('icon_edit.png', '.')]
 binaries = []
 hiddenimports = ['digiapp.plat_windows' if WINDOWS else 'digiapp.plat_linux']
 excludes = ['digiapp.plat_linux'] if WINDOWS else ['digiapp.plat_windows']

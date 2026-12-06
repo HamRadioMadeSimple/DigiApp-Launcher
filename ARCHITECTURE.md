@@ -3,7 +3,7 @@
 How the program is put together, for contributors. For *using* it see `docs/DigiApp-Launcher-Guide.pdf`;
 for *building* it see `dev/BUILDING.md`; for what changed in each version see `CHANGELOG.md`.
 
-Version described: **1.3.3** (2026-11-18). Colours and the light/dark rules: `dev/THEMES.md`.
+Version described: **1.3.4** (2026-12-06). Colours and the light/dark rules: `dev/THEMES.md`.
 
 ---
 
@@ -175,7 +175,7 @@ sequenceDiagram
         L->>P: path_exists? already running (running_pids)?
         alt missing
             L-->>U: collected as an error (shown at the end)
-        else running and "Skip apps that are already open"
+        else running and "Skip apps that are already open" (and not hidden in the tray - Windows)
             L-->>U: "Already open: ..."
         else
             L->>P: launch(path, args) -> pid
@@ -221,7 +221,17 @@ stateDiagram-v2
 In the `wait` state: `asked` = the close request went out; `second_try` = close again the way the window's X
 button does (skipped while the app shows a question); `brought_forward` = the app's windows are brought to the
 front so its question can be answered; `tray_stop` = the window is gone but the program still runs (a tray app),
-so its processes are asked to stop. "Closed" means its processes are gone (window-only apps: its window is gone).
+so it is stopped: Linux sends SIGTERM to its processes; Windows has no gentle way, so `end_if_idle` force-ends the
+processes that owned the window - but only when two readings of `plat.activity` (CPU seconds + MB written + write
+operations / 200, serial port included) `IDLE_SAMPLE` (3 s) apart differ by less than `IDLE_ACTIVITY` (0.25), so a
+program still saving, or still talking to the radio, is never cut off. Each reading is written to close-log.txt.
+An app found running with **no** window showing but with a hidden titled window (`plat_windows.hidden_windows`)
+is treated the same way from the start (Kleopatra after its window was closed earlier); an app with no windows at
+all still gets the "force or leave open" question.
+
+**Hidden in the tray when launching (Windows).** With "Skip apps that are already open", an app that runs with no
+visible window but a hidden one (`hidden_in_tray`) is started again instead of skipped - single-instance tray
+programs then show their existing window. Not on Linux, where some windows can't be tied to a process. "Closed" means its processes are gone (window-only apps: its window is gone).
 
 **Helpers don't hold up closing.** When the close request goes out, `CloseJob` notes which processes own the app's
 windows (`win_owners`). If those have ended and the window is gone, anything left of the app never had a window - a
@@ -257,7 +267,7 @@ each time the editor opens.
 |---|---|---|
 | Main icon | `~/.local/share/applications/digiapp-launcher.desktop` (+ copy on the desktop), `Exec=... --run` | Shortcuts with `--run` in the Start menu and on the desktop, AppUserModelID `DigiApp.Launcher` |
 | Right-click list | `.desktop` **Actions** (`[Desktop Action itemN]`) | Taskbar **jump list** (`ICustomDestinationList`, COM) |
-| Edit icon | `digiapp-launcher-edit.desktop` (menu + desktop), no options | "DigiApp Launcher - Edit" shortcut (no options, no AppUserModelID) |
+| Edit icon | `digiapp-launcher-edit.desktop` (menu + desktop), no options, `icon_edit.png` | "DigiApp Launcher - Edit" shortcut (no options, no AppUserModelID), `icon_edit.ico` (Setup: next to the exe; portable: copied to the settings folder) |
 | Panel / dock | Pinned automatically on Cinnamon (applet json + reload over D-Bus), GNOME and Unity (`gsettings`); instructions for KDE/XFCE/MATE | Windows doesn't allow self-pinning; the user pins the desktop icon |
 | Grouping | `StartupWMClass=Digiapplauncher` | The process sets the AppUserModelID, so every launcher window groups under the pinned icon |
 | Made by | `linux_install.sh` -> `run_digiapp.py --install-icon` and `--pin`; refreshed by the editor | Inno Setup `[Icons]` (all users) for a Setup install - the program then never writes its own desktop/Start-menu copies, and deletes old ones it made (they showed up late and twice). Portable: the editor's **Desktop Icon** button. Setup is recognised by `unins000.exe` next to the exe |
@@ -319,7 +329,7 @@ Line endings are part of the build: `.sh` must be LF, `.bat` CRLF (`.gitattribut
 | Matching | same script with different options, by path, through bash, process families, windows by pid and by name |
 | Settings | new user, cleaning old/odd values, menu entries, default wait, an unreadable settings file is kept, theme saved (old files get Dark), both themes have the same colour keys |
 | Linux icons | Exec quoting, Actions, Edit icon contents, both icons written, own icons hidden from "installed apps", Cinnamon pin/unpin keeps other settings, Flatpak `@@` markers dropped, Flatpak cgroup lookup |
-| Closing | `CloseJob` driven by a fake clock and fake system: window-only close (helper script), Flatpak tray app asked to stop, remembered launch copy, "not running", a windowless helper left by the window's program doesn't hold up closing (the JS8Call case) |
+| Closing | `CloseJob` driven by a fake clock and fake system: window-only close (helper script), Flatpak tray app asked to stop, remembered launch copy, "not running", a windowless helper left by the window's program doesn't hold up closing (the JS8Call case); Windows tray apps ended once idle, a busy (saving) program never ended, an app already hidden in the tray, a windowless program still asked about. `LaunchTests`: skip an open app, restart one hidden in the tray, skip one with no window |
 
 `tools/mock_radio_app.py` is a fake radio program for hands-on tests (`--ask` asks "Save changes?", `--slow N`,
 `--popup` restores itself, `--class Tk`).

@@ -146,6 +146,9 @@ def flatpak_pids(app_id, proc_root='/proc'):
     return sorted(pids)
 
 
+GENTLE_STOP = True      # SIGTERM asks a program to quit the normal way, even with no window
+
+
 def terminate(pids):
     for pid in pids:
         try:
@@ -480,11 +483,11 @@ def _write_entry(path, text, also_desktop):
     return changed
 
 
-def refresh_menu(launch_cmd, icon, entries, also_desktop=False):
+def refresh_menu(launch_cmd, icon, entries, also_desktop=False, edit_icon=None):
     """Writes/updates the menu entry (its right-click list shows the profiles) and the
-    separate Edit icon. Returns True if anything changed."""
+    separate Edit icon (gold with a pencil). Returns True if anything changed."""
     changed = _write_entry(icon_path(), _desktop_text(launch_cmd, icon, entries), also_desktop)
-    changed = _write_entry(edit_icon_path(), _edit_desktop_text(launch_cmd, icon), also_desktop) or changed
+    changed = _write_entry(edit_icon_path(), _edit_desktop_text(launch_cmd, edit_icon or icon), also_desktop) or changed
     if changed and _which('update-desktop-database'):
         _run(['update-desktop-database', _apps_dir()])
     return changed

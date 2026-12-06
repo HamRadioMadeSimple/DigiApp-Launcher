@@ -5,7 +5,7 @@
 
 #define MyAppName "DigiApp Launcher"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.3.3"
+  #define MyAppVersion "1.3.4"
 #endif
 #define MyAppExe "DigiAppLauncher.exe"
 #define MyAppUserModelID "DigiApp.Launcher"
@@ -41,6 +41,7 @@ Name: "editicon"; Description: "Put a DigiApp Launcher - Edit icon on the deskto
 
 [Files]
 Source: "dist\{#MyAppExe}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "icon_edit.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "dev\README-Windows.txt"; DestDir: "{app}"; DestName: "README.txt"; Flags: ignoreversion
 Source: "docs\DigiApp-Launcher-Guide.pdf"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "docs\DigiApp_Launcher_Quick_Start.pdf"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
@@ -55,10 +56,11 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"; Parameters: "
     Tasks: desktopicon
 ; "DigiApp Launcher - Edit": opens the editor only (no --run), so apps can be changed without launching any
 Name: "{autoprograms}\{#MyAppName} - Edit"; Filename: "{app}\{#MyAppExe}"; \
-    WorkingDir: "{app}"; Comment: "Edit your apps and profiles (does not open any apps)"
+    WorkingDir: "{app}"; Comment: "Edit your apps and profiles (does not open any apps)"; \
+    IconFilename: "{app}\icon_edit.ico"
 Name: "{autodesktop}\{#MyAppName} - Edit"; Filename: "{app}\{#MyAppExe}"; \
     WorkingDir: "{app}"; Comment: "Edit your apps and profiles (does not open any apps)"; \
-    Tasks: editicon
+    IconFilename: "{app}\icon_edit.ico"; Tasks: editicon
 
 [Run]
 ; runasoriginaluser: opens the program as the signed-in user (not the admin account), so profiles
